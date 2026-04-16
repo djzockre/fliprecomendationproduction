@@ -1,12 +1,15 @@
+# Deployment que levanta una instancia de Prometheus dentro del namespace monitoring.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: prometheus
   namespace: monitoring
 spec:
+  # Solo se ejecuta un pod de Prometheus.
   replicas: 1
   selector:
     matchLabels:
+      # Este selector debe coincidir con las labels del pod template.
       app: prometheus
   template:
     metadata:
@@ -14,20 +17,26 @@ spec:
         app: prometheus
     spec:
       containers:
+        # Contenedor principal con la imagen oficial de Prometheus.
         - name: prometheus
           image: prom/prometheus
           args:
+            # Le indica a Prometheus dónde leer su archivo de configuración.
             - "--config.file=/etc/prometheus/prometheus.yml"
           ports:
+            # Puerto interno en el que Prometheus expone su UI y métricas.
             - containerPort: 9090
           volumeMounts:
+            # Monta el ConfigMap como archivos dentro de /etc/prometheus.
             - name: config-volume
               mountPath: /etc/prometheus
       volumes:
+        # Este volumen toma la configuración desde el ConfigMap prometheus-config.
         - name: config-volume
           configMap:
             name: prometheus-config
 ---
+# Service que expone el pod de Prometheus dentro del cluster y también por NodePort.
 apiVersion: v1
 kind: Service
 metadata:
@@ -35,10 +44,15 @@ metadata:
   namespace: monitoring
 spec:
   selector:
+    # Envía tráfico a los pods etiquetados con app: prometheus.
     app: prometheus
   ports:
     - protocol: TCP
+      # Puerto del Service dentro del cluster.
       port: 9090
+      # Puerto del contenedor al que se reenvía el tráfico.
       targetPort: 9090
+      # Puerto expuesto en el nodo para acceso externo: <IP_DEL_NODO>:32001
       nodePort: 32001 
+  # NodePort permite entrar desde fuera del cluster.
   type: NodePort
